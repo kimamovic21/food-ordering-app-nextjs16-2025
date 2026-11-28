@@ -19,6 +19,11 @@ been marked complete in the simulated Stripe test-card workflow.
 
 ## What Happens Here
 
+- `LeaveReviewDialog` retains completed/paid-order eligibility and submits the same review payload.
+  After an accepted POST it invalidates review and restaurant TanStack queries, so personal history
+  and public scores refresh. Initiating-account guards prevent stale success/error feedback after
+  account changes. `/api/reviews?orderId=` still returns the existing single-review shape; the new
+  cursor list applies only to review history. Verify this interaction with `npm run test:reviews`.
 - Start from `page.tsx` for the route shell and data loading shape.
 - Check colocated components for user interactions, forms, and mutations.
 - Check loading/error/empty states before changing UI because these are part of the user experience.

@@ -1,70 +1,60 @@
 # API Route: /api/restaurants/[id]/reviews
 
-> Enhanced route documentation. Keep this file aligned with the adjacent `route.ts` when behavior changes.
+## Purpose And Audience
 
-## Source And Ownership
+Read-only public restaurant feedback for guests and signed-in visitors. It returns a bounded
+review page and a separate summary computed from **all** reviews for this restaurant. It does
+not read payment information or expose reviewer emails, passwords, addresses, or account IDs.
 
-- Source file: `app/api/restaurants/[id]/reviews/route.ts`
-- Route: `/api/restaurants/[id]/reviews`
-- HTTP methods: `GET`
-- Feature area: public restaurant discovery/details
-- Main audience/roles: `customer`, `public visitor`
+## Request And Execution
 
-## Plain-English Summary
+1. Await App Router `params`, validate the restaurant ObjectId (400 if invalid), and load the
+   restaurant name (404 if missing).
+2. `parseReviewQuery` accepts `rating=1..5` or `all`, `limit` (default 10, maximum 50), and an opaque
+   `cursor`. The UI explicitly requests 20. Invalid numbers/cursors return 400. Legacy `offset`
+   callers still work; do not combine a cursor with a positive offset.
+3. Independently aggregate all restaurant review counts grouped by rating. `buildReviewSummary`
+   returns five buckets in 5-to-1 order, total count, and the weighted average. Empty buckets are
+   zero; an unrated restaurant has average 0 and count 0. There is no division by zero.
+4. Query restaurant + optional rating + cursor, sorting by `createdAt DESC, _id DESC`. Request
+   one extra row to discover `hasMore`, and return at most `limit` rows.
+5. Populate only reviewer name/image using an explicitly imported `User` model, so a cold route
+   does not depend on another endpoint registering that model. Missing users display as
+   `Anonymous user`. Image URLs are read only; no Cloudinary operations occur.
 
-Handles get work for the public restaurant discovery/details area. The route keeps the local workflow server-authoritative and delegates shared business rules to models and libs.
+## Response Contract
 
-## What Happens In This File
+```text
+restaurant: { _id, name }
+reviews: [{ _id, rating, reviewText, createdAt, user: { name, image } }]
+summary: { totalCount, averageRating, distribution: [{ rating, count }] }
+meta: { totalCount, limit, offset, nextOffset, hasMore, nextCursor }
+```
 
-- The route receives GET requests and converts request/session data into server-side business checks.
-- It uses `restaurant`, `restaurantReview` for persistence.
-- It delegates shared logic to `mongoConnect` so behavior stays consistent across the app.
-- Detected local functions/handlers: `parsePositiveInt`.
+`meta.totalCount` counts the active rating filter; `summary.totalCount` counts every rating.
+Selecting only one-star reviews must never turn the restaurant's overall average into 1.0.
+The server returns the unrounded average; the shared UI formats its numeric value to one decimal.
 
-## Request Inputs
+The cursor records the last returned date and ID; its strict range avoids duplicates when dates
+are equal or a newer review arrives between pages. Reuse the same filters, and stop when
+`hasMore` is false / `nextCursor` is null. Offset metadata is retained for legacy offset requests;
+it is not a global position in cursor mode. Invalid cursor contents cannot replace the restaurant
+match. Counts and rows are separate reads, not a transactional snapshot: concurrent writes/deletes
+may change totals, and refreshing starts a fresh view. This is not a live subscription.
 
-- URL search params for filters, pagination, ids, or options
-- dynamic route params from the App Router context
+## Persistence And Packages
 
-## Packages And Services Used
+- Mongoose reads `Restaurant`, `RestaurantReview`, and public `User` fields; no review writes.
+- Zod checks the date/ID cursor schema in `libs/reviewPagination.ts`.
+- `RestaurantReview` has date/ID compound indexes for unfiltered and rating-filtered restaurant
+  lists. Existing indexes and stored documents are retained; no backfill is required. Follow the
+  deployment's normal MongoDB index provisioning policy for the new index declarations.
+- Next.js route handlers return 200, 400, 404 or 500 JSON responses.
 
-- `next` / Next.js App Router: owns the route, layout, loading, and route-handler conventions for this area.
-- `mongoose` + MongoDB models: keep users, restaurants, menu items, orders, coupons, reviews, and audit data server-authoritative.
+## Presentation And Maintenance
 
-## Auth, Role, And Safety Checks
-
-- No explicit session/role guard detected in this file; confirm whether the route is intentionally public.
-
-## Edge Cases Covered
-
-- Line 8: `if (!value) return fallback;`
-- Line 10: `if (!Number.isFinite(parsed) || parsed < 0) return fallback;`
-- Line 20: `if (!mongoose.Types.ObjectId.isValid(id)) {`
-- Line 26: `if (!restaurant) {`
-- Line 36: `if (rating !== null && (!Number.isInteger(rating) || rating < 1 || rating > 5)) {`
-
-## Data Dependencies
-
-- Models: `restaurant`, `restaurantReview`
-- Shared libs: `mongoConnect`
-- Shared types: None detected
-
-## Side Effects
-
-- Mostly read-only, or mutations are fully delegated to imported helpers.
-
-## Response Behavior
-
-- Status codes detected: `200`, `400`, `404`, `500`
-- Common response fields detected: `value`, `fallback`, `req`, `context`, `id`, `error`, `restaurantId`, `createdAt`, `review`, `rating`, `reviewText`, `user`, `name`, `image`, `restaurant`, `meta`, `hasMore`, `reviews`
-
-## How To Explain This In A Presentation
-
-Open this file when someone asks what `/api/restaurants/[id]/reviews` does. Explain that it belongs to the public restaurant discovery/details workflow, serves `customer`, `public visitor`, validates the inputs and access rules above, then returns a stable JSON response or a clear error status.
-
-## Maintenance Notes For Future Work
-
-- Read the source `route.ts` before editing; this README is a map, not the source of truth.
-- If you change request/response fields, update shared types in `types/`, UI consumers, and focused tests.
-- Preserve auth, role, ownership, rate-limit, payment, and data-integrity guards unless a task explicitly changes them.
-- For checkout, payment, order, courier, notification, QStash, or audit routes, run the related focused tests before finishing.
+This endpoint separates "which comments are visible" from "how the restaurant is rated overall."
+The client can load older feedback efficiently without downloading the entire history or confusing
+a filtered page average with the real score. Read `route.ts`, `types/review.ts`, and the adjacent
+UI README before changing either contract. Verify with `npm run test:reviews`, which uses an
+isolated MongoDB instance and includes a 60-review equal-date/new-arrival regression.

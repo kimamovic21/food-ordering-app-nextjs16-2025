@@ -1,6 +1,9 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import useAccountScope from '@/hooks/useAccountScope';
+import { queryKeys } from '@/libs/queryKeys';
 import { Star } from 'lucide-react';
 import { sonnerToast } from '@/components/shared/SonnerToastComponent';
 import { Button } from '@/components/ui/button';
@@ -20,13 +23,7 @@ import HeartRating from '@/components/shared/HeartRating';
 type LeaveReviewDialogProps = {
   orderId: string;
   orderStatus:
-    | 'placed'
-    | 'processing'
-    | 'ready'
-    | 'transportation'
-    | 'delivered'
-    | 'completed'
-    | 'canceled';
+    'placed' | 'processing' | 'ready' | 'transportation' | 'delivered' | 'completed' | 'canceled';
   paymentStatus: boolean;
   onSubmitted?: (review: { rating: number; reviewText: string }) => void;
 };
@@ -45,6 +42,8 @@ const LeaveReviewDialog = ({
   paymentStatus,
   onSubmitted,
 }: LeaveReviewDialogProps) => {
+  const queryClient = useQueryClient();
+  const { isCurrent } = useAccountScope();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [rating, setRating] = useState(5);
@@ -60,6 +59,7 @@ const LeaveReviewDialog = ({
   };
 
   const handleSubmit = async () => {
+    if (submitting || !canLeaveReview || !isCurrent()) return;
     const trimmedReview = reviewText.trim();
 
     if (trimmedReview.length < 5) {
@@ -84,6 +84,13 @@ const LeaveReviewDialog = ({
 
       const data = await response.json();
 
+      // Invalidate accepted writes even if the dialog was closed before the response.
+      if (response.ok) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.restaurants.all });
+      }
+      if (!isCurrent()) return;
+
       if (!response.ok) {
         throw new Error(data?.error || 'Failed to submit review');
       }
@@ -97,6 +104,7 @@ const LeaveReviewDialog = ({
       onSubmitted?.({ rating, reviewText: trimmedReview });
       setOpen(false);
     } catch (error) {
+      if (!isCurrent()) return;
       const message = error instanceof Error ? error.message : 'Failed to submit review';
       sonnerToast.error(message);
     } finally {

@@ -66,6 +66,10 @@ function seed(client: QueryClient, owner: string) {
   client.setQueryData(queryKeys.favorites.ids(owner), favorites(owner));
   client.setQueryData(queryKeys.favorites.menuItems(owner), { items: [{ _id: owner }] });
   client.setQueryData(queryKeys.favorites.restaurants(owner), { restaurants: [{ _id: owner }] });
+  client.setQueryData(queryKeys.reviews.personal(owner, { search: '', rating: 'all' }), {
+    pages: [{ reviews: [{ _id: owner }] }],
+    pageParams: [null],
+  });
 }
 function usePrivateData() {
   return {
@@ -90,6 +94,7 @@ describe('account-scoped private queries', () => {
     const { client, wrapper } = setup();
     seed(client, A);
     client.setQueryData(['restaurants', 'public-list'], ['public restaurant']);
+    client.setQueryData(queryKeys.reviews.restaurant('restaurant-1', 'all'), ['public review']);
     const waiting = deferred<Response>();
     const fetchMock = vi.fn(() => waiting.promise);
     vi.stubGlobal('fetch', fetchMock);
@@ -104,6 +109,12 @@ describe('account-scoped private queries', () => {
     expect(result.current.addresses.addresses).toEqual([]);
     expect(client.getQueryCache().findAll({ predicate: (q) => q.queryKey[1] === A })).toEqual([]);
     expect(client.getQueryData(['restaurants', 'public-list'])).toEqual(['public restaurant']);
+    expect(
+      client.getQueryData(queryKeys.reviews.personal(A, { search: '', rating: 'all' }))
+    ).toBeUndefined();
+    expect(client.getQueryData(queryKeys.reviews.restaurant('restaurant-1', 'all'))).toEqual([
+      'public review',
+    ]);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     session.status = 'unauthenticated';
     rerender();

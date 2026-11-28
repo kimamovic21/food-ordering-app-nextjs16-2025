@@ -22,7 +22,8 @@ const HeartRating = ({
   ratingCount,
 }: HeartRatingProps) => {
   const safeRating = Number.isFinite(rating) ? Number(rating) : 0;
-  const normalized = toHalfStep(clamp(safeRating, 0, max));
+  const clamped = clamp(safeRating, 0, max);
+  const normalized = toHalfStep(clamped);
 
   return (
     <div className={`flex items-center gap-2 ${className}`.trim()}>
@@ -52,7 +53,7 @@ const HeartRating = ({
 
       {showValue && (
         <span className='text-xs text-muted-foreground'>
-          {normalized.toFixed(1)}/5
+          {clamped.toFixed(1)}/{max}
           {typeof ratingCount === 'number' ? ` (${ratingCount})` : ''}
         </span>
       )}

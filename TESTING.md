@@ -74,6 +74,20 @@ Recent high-priority coverage also checks best coupon suggestion rules, restaura
 
 ## Commands
 
+### Restaurant Reviews
+
+Run `npm run test:reviews -- --reporter=dot` for four focused files. It covers cursor validation,
+global weighted ratings, more than 50 reviews, equal timestamps, new arrivals between pages,
+literal name search, private ownership, existing submission guards, decimal rating labels,
+filter/search focus, retry without losing loaded cards, and account-cache cleanup.
+Persistence tests use `mongodb-memory-server`; UI requests are mocked. No production database,
+checkout, Stripe or Cloudinary operations are performed.
+
+Manual smoke checks: open `/restaurants/<id>/reviews`, change rating filters and verify the
+overall score stays unchanged, then load more. Throttle/fail a request and retry. In `/reviews`,
+type and delete search text without losing focus, then switch accounts without refreshing.
+Run only these tests for review changes unless another affected contract needs focused coverage.
+
 ### Account Switch Privacy
 
 Run `npm run test:account-privacy -- --reporter=dot` for seven focused files covering scoped query

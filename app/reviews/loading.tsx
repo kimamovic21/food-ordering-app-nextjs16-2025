@@ -1,24 +1,17 @@
-import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 
-const ReviewsLoading = () => {
+export default function ReviewsLoading() {
   return (
-    <section className='space-y-6'>
-      <div className='space-y-3'>
-        <Skeleton className='h-10 w-56' />
-        <Skeleton className='h-5 w-96' />
+    <section className='min-w-0 space-y-6' role='status' aria-label='Loading personal reviews'>
+      <Skeleton className='h-10 w-56 max-w-full' />
+      <div className='grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px_auto]'>
+        <Skeleton className='h-10 w-full' />
+        <Skeleton className='h-10 w-full' />
+        <Skeleton className='h-10 w-28' />
       </div>
-      <Card>
-        <CardContent className='space-y-4 p-6'>
-          <Skeleton className='h-10 w-full' />
-          <Skeleton className='h-10 w-full' />
-          <Skeleton className='h-40 w-full' />
-        </CardContent>
-      </Card>
-      <Skeleton className='h-40 w-full rounded-xl' />
-      <Skeleton className='h-40 w-full rounded-xl' />
+      {[0, 1, 2].map((index) => (
+        <Skeleton key={index} className='h-40 w-full rounded-lg' />
+      ))}
     </section>
   );
-};
-
-export default ReviewsLoading;
+}

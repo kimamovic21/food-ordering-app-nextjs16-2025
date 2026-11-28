@@ -17,6 +17,22 @@ and tests remain authoritative.
 If a feature touches production operations, deployment, env vars, background jobs, payment recovery,
 or service troubleshooting, also read `OPERATIONS_RUNBOOK.md`.
 
+## Restaurant Reviews
+
+Read `app/reviews/README.md`, `app/restaurants/[id]/reviews/README.md` and the matching API READMEs
+before changing feedback history. Main sources are `libs/reviewPagination.ts`,
+`hooks/useReviewQueries.ts`, `types/review.ts`, `models/restaurantReview.ts`, shared `ReviewList`,
+`ReviewRatingSummary`, `HeartRating`, and `app/my-orders/[id]/LeaveReviewDialog.tsx`.
+
+- Keep overall rating/distribution server-computed from every restaurant review, independent of
+  list filters and cursor pages. Half-star artwork must not round the numeric score to half stars.
+- Keep date/ID cursor ordering, bounded pages, literal search, and viewer-scoped private query keys.
+- `AccountCacheBoundary` removes old personal review caches but preserves public restaurant reviews.
+- Preserve paid/completed/owned-order eligibility, unique order reviews and the separate `?orderId=`
+  response. Successful submission invalidates review and restaurant queries; no checkout/media changes.
+- Verify with `npm run test:reviews -- --reporter=dot` (four focused files, including isolated MongoDB
+  pagination tests). Courier-review workflows are separate and unchanged.
+
 ## Checkout, Cart, Stripe, And Inventory
 
 Read first:

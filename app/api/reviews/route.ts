@@ -5,20 +5,18 @@ import { mongoConnect } from '@/libs/mongoConnect';
 import { Order } from '@/models/order';
 import { RestaurantReview } from '@/models/restaurantReview';
 import { User } from '@/models/user';
+import {
+  encodeReviewCursor,
+  parseReviewQuery,
+  reviewCursorFilter,
+  ReviewQueryError,
+} from '@/libs/reviewPagination';
 
-const parseRatingFilter = (value: string | null) => {
-  if (!value || value === 'all') {
-    return null;
-  }
-
-  const parsed = Number(value);
-
-  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 5) {
-    return undefined;
-  }
-
-  return parsed;
-};
+const privateJson = (body: unknown, status = 200) =>
+  Response.json(body, {
+    status,
+    headers: { 'Cache-Control': 'private, no-store' },
+  });
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -60,19 +58,11 @@ export async function GET(request: Request) {
       }
 
       const review = await RestaurantReview.findOne({ orderId }).lean();
-      return Response.json({ review });
+      return privateJson({ review });
     }
 
-    // Otherwise, return all reviews submitted by the authenticated user.
-    const search = searchParams.get('search')?.trim() || '';
-    const ratingFilter = parseRatingFilter(searchParams.get('rating'));
-
-    if (ratingFilter === undefined) {
-      return Response.json(
-        { error: 'Rating must be a whole number between 1 and 5' },
-        { status: 400 }
-      );
-    }
+    // Keep the total independent of the cursor while paging this user's filtered reviews.
+    const { search, rating: ratingFilter, limit, offset, cursor } = parseReviewQuery(searchParams);
 
     const pipeline: mongoose.PipelineStage[] = [
       {
@@ -105,36 +95,49 @@ export async function GET(request: Request) {
       });
     }
 
-    pipeline.push(
-      {
-        $sort: { createdAt: -1 },
-      },
-      {
-        $project: {
-          rating: 1,
-          reviewText: 1,
-          createdAt: 1,
-          restaurant: {
-            _id: '$restaurant._id',
-            name: '$restaurant.name',
+    pipeline.push({
+      $facet: {
+        total: [{ $count: 'count' }],
+        reviews: [
+          { $match: reviewCursorFilter(cursor) },
+          { $sort: { createdAt: -1, _id: -1 } },
+          { $skip: offset },
+          { $limit: limit + 1 },
+          {
+            $project: {
+              rating: 1,
+              reviewText: 1,
+              createdAt: 1,
+              restaurant: {
+                _id: '$restaurant._id',
+                name: '$restaurant.name',
+              },
+            },
           },
-        },
-      }
-    );
+        ],
+      },
+    });
 
-    const reviews = await RestaurantReview.aggregate(pipeline);
+    const [result] = await RestaurantReview.aggregate(pipeline);
+    const rawReviews = result?.reviews || [];
+    const reviews = rawReviews.slice(0, limit);
+    const hasMore = rawReviews.length > limit;
 
-    return Response.json({
+    return privateJson({
       reviews,
       meta: {
-        totalCount: reviews.length,
+        totalCount: result?.total?.[0]?.count || 0,
         search,
         rating: ratingFilter,
+        limit,
+        hasMore,
+        nextCursor: hasMore ? encodeReviewCursor(reviews[reviews.length - 1]) : null,
       },
     });
   } catch (error) {
+    if (error instanceof ReviewQueryError) return privateJson({ error: error.message }, 400);
     console.error('Error fetching reviews:', error);
-    return Response.json({ error: 'Failed to fetch reviews' }, { status: 500 });
+    return privateJson({ error: 'Failed to fetch reviews' }, 500);
   }
 }
 

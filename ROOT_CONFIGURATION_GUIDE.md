@@ -61,6 +61,8 @@ Use this section when someone asks what the project is built with and which exte
 
 ## Testing
 
+- `npm run test:reviews` selects four review pagination/rating/UI/account-cache files. MongoDB
+  persistence checks use an isolated memory server; no real image or payment service is called.
 - `npm run test:account-privacy` selects the seven account-switch cache/form tests. Use it when changing
   `useAccountScope`, profile/favorite query keys, the account cache boundary, or related mutation guards.
   See `TESTING.md`; no new dependency, environment variable or database migration is needed.
