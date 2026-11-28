@@ -1,4 +1,11 @@
 export const queryKeys = {
+  reviews: {
+    all: ['reviews'] as const,
+    personal: (viewer: string, filters: { search: string; rating: string }) =>
+      ['reviews', 'personal', viewer, filters] as const,
+    restaurant: (restaurantId: string, rating: string) =>
+      ['reviews', 'restaurant', restaurantId, rating] as const,
+  },
   courierTracking: (viewer: string, orderId?: string) =>
     ['courier-tracking', viewer, orderId || 'self'] as const,
   messages: {

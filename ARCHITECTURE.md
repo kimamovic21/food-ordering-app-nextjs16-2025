@@ -92,8 +92,9 @@ and both favorite list pages. Requests remain session-authorized on the server; 
 partitions browser state and is not an authorization credential sent to the API.
 
 - `AccountCacheBoundary`, inside `TanStackQueryProvider` and below the NextAuth session provider,
-  cancels and removes previous-viewer profile/favorites queries when identity changes. On logout
-  it removes all queries in those two families. Public restaurant queries and the cart provider
+  cancels and removes previous-viewer profile/favorites and `['reviews', 'personal', viewer, ...]`
+  queries when identity changes. On logout it removes these private queries. Public restaurant
+  and public review queries and the cart provider
   remain intact; do not clear or remount the entire QueryClient to solve this problem.
 - Private GET functions consume TanStack Query's AbortSignal. A response that arrives after
   cancellation must not become visible under the next viewer's key.
@@ -119,6 +120,22 @@ Scope: this is client-state isolation after an observed session change, not sess
 request rollback, or a replacement for server-side ownership checks. Already accepted writes may
 finish on the server. Cloudinary endpoints, upload/delete timing, payment rules, and database
 schemas are unchanged. Verify with `npm run test:account-privacy` and the manual checks in `TESTING.md`.
+
+## Restaurant Review Read Models
+
+Public review lists separate paginated comments from a global restaurant rating summary. MongoDB
+groups all matching restaurant reviews into five rating buckets; the weighted average and global
+count remain independent of the list's rating filter. Date/ID cursors use descending timestamps
+with ObjectId tie-breakers, bounded pages and one extra row for continuation detection. Legacy
+offset callers remain supported. No stored averages or historical review backfill are introduced.
+
+The personal API applies the authenticated user match and escaped restaurant-name search before
+a facet computes its filtered count and cursor page. It sends private/no-store responses. TanStack
+Query owns incremental client pages, consumed abort signals and viewer/restaurant/filter-scoped
+keys. Previous placeholders cannot cross account or restaurant boundaries. Initial loading,
+background updating, empty results and next-page failures are distinct UI states. Accepted review
+writes invalidate review and restaurant queries without changing order/payment/media workflows.
+See the review API/UI READMEs and `npm run test:reviews` for contracts and focused checks.
 
 ## Application Areas
 

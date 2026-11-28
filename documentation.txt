@@ -1241,3 +1241,5 @@ Polish message history navigation and reliable sending
 Polish notification inbox reliability and filters
 
 Protect private data when switching accounts
+
+Improve review pagination and rating accuracy

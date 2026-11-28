@@ -18,19 +18,30 @@ export type ReviewsResponse = {
     totalCount: number;
     search: string;
     rating: number | null;
+    limit: number;
+    nextCursor: string | null;
+    hasMore: boolean;
   };
 };
 
 export type RestaurantReviewsResponse = {
   restaurant: RestaurantSummary;
   reviews: ReviewCardData[];
+  summary: ReviewRatingSummary;
   meta: {
     totalCount: number;
     offset: number;
     limit: number;
     nextOffset: number;
     hasMore: boolean;
+    nextCursor: string | null;
   };
+};
+
+export type ReviewRatingSummary = {
+  totalCount: number;
+  averageRating: number;
+  distribution: { rating: number; count: number }[];
 };
 
 export type CourierReviewData = {

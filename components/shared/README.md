@@ -15,11 +15,20 @@ Cross-feature components used throughout public, customer, admin, courier, and m
 ## Private Account State
 
 `TanStackQueryProvider` mounts `AccountCacheBoundary` below the NextAuth session provider.
-The boundary cancels/removes previous-viewer profile and favorite queries without clearing public
-restaurant caches or remounting `CartProvider`. `FavoriteToggleButton` has a viewer-keyed inner
+The boundary cancels/removes previous-viewer profile, favorite and personal review queries without
+clearing public restaurant/review caches or remounting `CartProvider`. `FavoriteToggleButton` has a viewer-keyed inner
 component, owner-scoped optimistic IDs and guarded async completion. It waits for server success
 before removing a list card so that its own mutation can finish. Read `ARCHITECTURE.md` ->
 Account Switch Privacy and run `npm run test:account-privacy` when changing these contracts.
+
+## Review Lists And Ratings
+
+`ReviewList` shares loading, empty, background-update, loaded/total count and retry/load-more states
+between personal and public restaurant reviews. `ReviewRatingSummary` renders the API's global
+average and five rating buckets; never derive this summary from visible/filtered cards. `HeartRating`
+rounds star artwork to half stars, but its numeric label uses the real clamped one-decimal rating.
+`ReviewCard` retains shared timestamps via `libs/dateFormat.ts`. Read the review API/UI READMEs and
+run `npm run test:reviews` before changing these contracts.
 
 ## Order Map Tracking
 

@@ -44,6 +44,8 @@ const RestaurantReviewSchema = new Schema(
 );
 
 RestaurantReviewSchema.index({ restaurantId: 1, createdAt: -1 });
+RestaurantReviewSchema.index({ restaurantId: 1, createdAt: -1, _id: -1 });
+RestaurantReviewSchema.index({ restaurantId: 1, rating: 1, createdAt: -1, _id: -1 });
 RestaurantReviewSchema.index({ orderId: 1, userId: 1, restaurantId: 1 }, { unique: true });
 RestaurantReviewSchema.index({ userId: 1, restaurantId: 1, createdAt: -1 });
 

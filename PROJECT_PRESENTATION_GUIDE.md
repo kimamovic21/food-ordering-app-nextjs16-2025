@@ -826,7 +826,15 @@ Restaurant reviews:
 
 - Customers can review restaurants after completed paid orders.
 - One review per order is enforced.
-- Reviews can be shown on restaurant review pages.
+- Public restaurant review pages load 20 comments at a time and can continue beyond the first 50.
+- Overall ratings and five-star distribution counts come from all restaurant reviews on the
+  server. Selecting only low-rated comments does not alter the overall score. The numeric label
+  shows the actual one-decimal average; only the star artwork uses half-star rounding.
+- Personal review history supports restaurant-name search and rating filters without losing input
+  focus. Cursor pages remain stable when newer feedback arrives; failed page loads keep existing
+  comments and offer a retry. Refreshing starts a fresh window rather than promising a live feed.
+- Review history and search drafts are cleared on account change, while public review caches stay
+  reusable. Submitting a review refreshes the relevant cached review and restaurant information.
 - The app can flag suspicious repeated behavior in future improvements if needed.
 
 Courier reviews:

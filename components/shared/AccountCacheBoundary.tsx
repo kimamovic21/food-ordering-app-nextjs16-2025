@@ -10,8 +10,11 @@ export default function AccountCacheBoundary() {
   useEffect(() => {
     const filters = {
       predicate: ({ queryKey }: { queryKey: readonly unknown[] }) =>
-        (queryKey[0] === 'profile' || queryKey[0] === 'favorites') &&
-        (!viewer || queryKey[1] !== viewer),
+        ((queryKey[0] === 'profile' || queryKey[0] === 'favorites') &&
+          (!viewer || queryKey[1] !== viewer)) ||
+        (queryKey[0] === 'reviews' &&
+          queryKey[1] === 'personal' &&
+          (!viewer || queryKey[2] !== viewer)),
     };
     void client.cancelQueries(filters);
     client.removeQueries(filters);

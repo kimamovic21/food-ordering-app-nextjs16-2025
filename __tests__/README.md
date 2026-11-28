@@ -81,6 +81,9 @@ This folder contains unit tests grouped by feature area.
 
 ## Running Tests
 
+- `npm run test:reviews`: four focused files for review cursor/summary helpers, isolated MongoDB
+  public/private pagination and submission guards, review UI/retries/decimal scores, and affected
+  account-cache cleanup. See `TESTING.md` -> Restaurant Reviews for manual checks.
 - `npm run test:account-privacy`: seven focused files for viewer-scoped profile/addresses/favorites,
   stale-response guards, favorite optimistic rollback, same-account refresh and profile/cart draft
   isolation. Uses mocked fetch/NextAuth in jsdom; does not access MongoDB, Stripe or Cloudinary.
