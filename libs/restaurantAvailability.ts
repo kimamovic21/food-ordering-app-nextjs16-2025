@@ -1,4 +1,6 @@
-import { formatWeekdayKey, formatWeekdayName } from '@/libs/dateFormat';
+import { TZDate, tzOffset } from '@date-fns/tz';
+import { APP_TIME_ZONE, formatWeekdayKey, formatWeekdayName } from '@/libs/dateFormat';
+import { getRestaurantBlockedDateKey, parseRestaurantClock } from '@/libs/restaurantSchedule';
 import type { RestaurantBlockedDate, RestaurantWorkingHour } from '@/types/restaurant';
 
 export type { RestaurantBlockedDate, RestaurantWorkingHour } from '@/types/restaurant';
@@ -22,34 +24,58 @@ const getDayName = (date: Date) => formatWeekdayKey(date);
 const dayLabel = (date: Date, baseDate: Date) => {
   if (isSameLocalDate(date, baseDate)) return 'today';
 
-  const tomorrow = new Date(baseDate);
+  const tomorrow = new TZDate(baseDate, APP_TIME_ZONE);
   tomorrow.setDate(tomorrow.getDate() + 1);
   if (isSameLocalDate(date, tomorrow)) return 'tomorrow';
 
   return formatWeekdayName(date);
 };
 
-const isSameLocalDate = (left: Date, right: Date) =>
-  left.getFullYear() === right.getFullYear() &&
-  left.getMonth() === right.getMonth() &&
-  left.getDate() === right.getDate();
+const localDateKey = (date: Date) => {
+  const zoned = new TZDate(date, APP_TIME_ZONE);
+  return `${zoned.getFullYear()}-${String(zoned.getMonth() + 1).padStart(2, '0')}-${String(zoned.getDate()).padStart(2, '0')}`;
+};
 
-const isBlockedOnDate = (blockedDates: RestaurantBlockedDate[] = [], targetDate: Date) =>
-  blockedDates.some((blockedDate) => {
-    const date = new Date(blockedDate.date);
-    return !Number.isNaN(date.getTime()) && isSameLocalDate(date, targetDate);
-  });
+const isSameLocalDate = (left: Date, right: Date) => localDateKey(left) === localDateKey(right);
 
-const parseTimeForDate = (time: string, targetDate: Date) => {
-  const [hour, minute] = time.split(':').map(Number);
+const isBlockedOnDate = (blockedDates: RestaurantBlockedDate[] = [], targetDate: Date) => {
+  const targetKey = localDateKey(targetDate);
+  return blockedDates.some(
+    (blockedDate) => getRestaurantBlockedDateKey(blockedDate?.date) === targetKey
+  );
+};
 
-  if (!Number.isFinite(hour) || !Number.isFinite(minute)) {
-    return null;
-  }
-
-  const date = new Date(targetDate);
-  date.setHours(hour, minute, 0, 0);
-  return date;
+const parseTimeForDate = (
+  clock: { hour: number; minute: number },
+  targetDate: Date,
+  boundary: 'open' | 'close'
+) => {
+  const local = new TZDate(targetDate, APP_TIME_ZONE);
+  const wallTime = Date.UTC(
+    local.getFullYear(),
+    local.getMonth(),
+    local.getDate(),
+    clock.hour,
+    clock.minute
+  );
+  // Resolve both offsets around a DST change explicitly; native setters can pick
+  // different occurrences of an ambiguous clock time depending on the host zone.
+  const offsets = new Set(
+    [-1, 0, 1].map((day) => tzOffset(APP_TIME_ZONE, new Date(wallTime + day * 86_400_000)))
+  );
+  const candidates = [...offsets]
+    .map((offset) => new TZDate(wallTime - offset * 60_000, APP_TIME_ZONE))
+    .filter(
+      (date) =>
+        date.getFullYear() === local.getFullYear() &&
+        date.getMonth() === local.getMonth() &&
+        date.getDate() === local.getDate() &&
+        date.getHours() === clock.hour &&
+        date.getMinutes() === clock.minute
+    );
+  if (!candidates.length) return null; // Nonexistent spring-forward clock time.
+  const timestamps = candidates.map((date) => date.getTime());
+  return new Date(boundary === 'open' ? Math.min(...timestamps) : Math.max(...timestamps));
 };
 
 const getTodayWorkingHoursWindow = (
@@ -57,19 +83,29 @@ const getTodayWorkingHoursWindow = (
   blockedDates: RestaurantBlockedDate[] = [],
   targetDate = new Date()
 ) => {
-  if (isBlockedOnDate(blockedDates, targetDate)) {
+  if (Number.isNaN(targetDate.getTime()) || isBlockedOnDate(blockedDates, targetDate)) {
     return null;
   }
 
-  const todayHours = workingHours.find((hours) => hours.day === getDayName(targetDate));
+  const day = getDayName(targetDate);
+  const matches = workingHours.filter((hours) => hours?.day === day);
+  const todayHours = matches.length === 1 ? matches[0] : null;
   if (!todayHours || todayHours.isClosed) {
     return null;
   }
 
-  const openTime = parseTimeForDate(todayHours.openTime, targetDate);
-  const closeTime = parseTimeForDate(todayHours.closeTime, targetDate);
+  const openClock = parseRestaurantClock(todayHours.openTime);
+  const closeClock = parseRestaurantClock(todayHours.closeTime);
+  if (
+    !openClock ||
+    !closeClock ||
+    openClock.hour * 60 + openClock.minute >= closeClock.hour * 60 + closeClock.minute
+  )
+    return null;
+  const openTime = parseTimeForDate(openClock, targetDate, 'open');
+  const closeTime = parseTimeForDate(closeClock, targetDate, 'close');
 
-  if (!openTime || !closeTime) {
+  if (!openTime || !closeTime || openTime >= closeTime) {
     return null;
   }
 
@@ -81,25 +117,13 @@ export const getNextOpeningSummary = (
   blockedDates: RestaurantBlockedDate[] = [],
   targetDate = new Date()
 ) => {
-  for (let dayOffset = 0; dayOffset < 8; dayOffset += 1) {
-    const candidateDate = new Date(targetDate);
+  for (let dayOffset = 0; dayOffset < 8 && !Number.isNaN(targetDate.getTime()); dayOffset += 1) {
+    const candidateDate = new TZDate(targetDate, APP_TIME_ZONE);
+    candidateDate.setHours(12, 0, 0, 0);
     candidateDate.setDate(candidateDate.getDate() + dayOffset);
-
-    if (isBlockedOnDate(blockedDates, candidateDate)) {
-      continue;
-    }
-
-    const hours = workingHours.find((item) => item.day === getDayName(candidateDate));
-    if (!hours || hours.isClosed) {
-      continue;
-    }
-
-    const openTime = parseTimeForDate(hours.openTime, candidateDate);
-    const closeTime = parseTimeForDate(hours.closeTime, candidateDate);
-
-    if (!openTime || !closeTime) {
-      continue;
-    }
+    const window = getTodayWorkingHoursWindow(workingHours, blockedDates, candidateDate);
+    if (!window) continue;
+    const { hours, openTime, closeTime } = window;
 
     if (dayOffset === 0 && targetDate > closeTime) {
       continue;
@@ -144,12 +168,10 @@ export const getClosingSoonCheckoutMessage = (
     return null;
   }
 
-  const checkoutCutoffTime = new Date(workingHoursWindow.closeTime);
-  checkoutCutoffTime.setMinutes(
-    checkoutCutoffTime.getMinutes() - CHECKOUT_CUTOFF_BEFORE_CLOSE_MINUTES
-  );
+  const checkoutCutoffTime =
+    workingHoursWindow.closeTime.getTime() - CHECKOUT_CUTOFF_BEFORE_CLOSE_MINUTES * 60_000;
 
-  if (targetDate <= checkoutCutoffTime) {
+  if (targetDate.getTime() <= checkoutCutoffTime) {
     return null;
   }
 

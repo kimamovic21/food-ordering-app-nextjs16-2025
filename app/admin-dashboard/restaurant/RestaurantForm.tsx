@@ -13,7 +13,12 @@ import { Checkbox } from '@/components/ui/checkbox';
 import dynamic from 'next/dynamic';
 import RestaurantImagesUpload, { ImageItem } from './RestaurantImagesUpload';
 import DevRestaurantLocationDialog from './DevRestaurantLocationDialog';
-import { formatAppDate } from '@/libs/dateFormat';
+import { APP_TIME_ZONE, formatAppDate } from '@/libs/dateFormat';
+import {
+  getRestaurantBlockedDateKey,
+  normalizeRestaurantBlockedDates,
+  normalizeRestaurantWorkingHours,
+} from '@/libs/restaurantSchedule';
 import { MAX_ITEMS_PER_ORDER_LIMIT, MIN_ITEMS_PER_ORDER_LIMIT } from '@/libs/orderQuantityLimits';
 import {
   DEFAULT_FREE_DELIVERY_MINIMUM_AMOUNT,
@@ -141,6 +146,7 @@ const RestaurantForm = ({ restaurant, isEdit = false }: RestaurantFormProps) => 
   }, [restaurant, formattedRestaurant?.images]);
 
   const [newBlockedDate, setNewBlockedDate] = useState({ date: '', reason: '' });
+  const [workingHoursError, setWorkingHoursError] = useState<string | null>(null);
 
   const handleImageItemsChange = (newItems: ImageItem[]) => {
     setImageItems(newItems);
@@ -353,6 +359,7 @@ const RestaurantForm = ({ restaurant, isEdit = false }: RestaurantFormProps) => 
     field: 'openTime' | 'closeTime' | 'isClosed',
     value: string | boolean
   ) => {
+    setWorkingHoursError(null);
     const newWorkingHours = [...formData.workingHours];
     newWorkingHours[index] = {
       ...newWorkingHours[index],
@@ -362,12 +369,13 @@ const RestaurantForm = ({ restaurant, isEdit = false }: RestaurantFormProps) => 
   };
 
   const addBlockedDate = () => {
-    if (!newBlockedDate.date || !newBlockedDate.reason) {
+    if (!newBlockedDate.date || !newBlockedDate.reason.trim()) {
       sonnerToast.error('Please fill in both date and reason');
       return;
     }
 
-    const normalizedDate = toIsoDate(newBlockedDate.date);
+    const dateKey = getRestaurantBlockedDateKey(newBlockedDate.date);
+    const normalizedDate = dateKey ? toIsoDate(dateKey) : '';
 
     if (!normalizedDate) {
       sonnerToast.error('Please enter a valid date');
@@ -486,6 +494,21 @@ const RestaurantForm = ({ restaurant, isEdit = false }: RestaurantFormProps) => 
     }
     if (formData.pauseReason.length > 160) {
       sonnerToast.error('Pause reason must be 160 characters or less');
+      return false;
+    }
+    try {
+      normalizeRestaurantWorkingHours(formData.workingHours);
+      setWorkingHoursError(null);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Invalid working hours';
+      setWorkingHoursError(message);
+      sonnerToast.error(message);
+      return false;
+    }
+    try {
+      normalizeRestaurantBlockedDates(formData.blockedDates);
+    } catch {
+      sonnerToast.error('Each blocked date needs a valid date and a reason.');
       return false;
     }
     // Check images validation
@@ -1218,9 +1241,14 @@ const RestaurantForm = ({ restaurant, isEdit = false }: RestaurantFormProps) => 
         <Card>
           <CardHeader>
             <CardTitle>Working Hours</CardTitle>
-            <CardDescription>Set your restaurant&apos;s operating hours</CardDescription>
+            <CardDescription>Time zone: {APP_TIME_ZONE}</CardDescription>
           </CardHeader>
           <CardContent className='space-y-3'>
+            {workingHoursError && (
+              <p id='working-hours-error' role='alert' className='text-sm text-destructive'>
+                {workingHoursError}
+              </p>
+            )}
             {/* Header Row */}
             <div className='hidden items-center gap-2 border-b-2 pb-2 sm:flex'>
               <div className='w-20 text-xs font-semibold text-muted-foreground shrink-0'>Day</div>
@@ -1248,6 +1276,8 @@ const RestaurantForm = ({ restaurant, isEdit = false }: RestaurantFormProps) => 
                   <Input
                     type='time'
                     value={hours.openTime}
+                    aria-label={`${getDayLabel(hours.day)} opening time`}
+                    aria-describedby={workingHoursError ? 'working-hours-error' : undefined}
                     onChange={(e) => handleWorkingHoursChange(index, 'openTime', e.target.value)}
                     disabled={hours.isClosed}
                     className='h-9 w-24 shrink-0 text-sm'
@@ -1256,6 +1286,8 @@ const RestaurantForm = ({ restaurant, isEdit = false }: RestaurantFormProps) => 
                   <Input
                     type='time'
                     value={hours.closeTime}
+                    aria-label={`${getDayLabel(hours.day)} closing time`}
+                    aria-describedby={workingHoursError ? 'working-hours-error' : undefined}
                     onChange={(e) => handleWorkingHoursChange(index, 'closeTime', e.target.value)}
                     disabled={hours.isClosed}
                     className='h-9 w-24 shrink-0 text-sm'
@@ -1267,6 +1299,7 @@ const RestaurantForm = ({ restaurant, isEdit = false }: RestaurantFormProps) => 
                 >
                   <Checkbox
                     id={`closed-${index}`}
+                    aria-label={`${getDayLabel(hours.day)} closed`}
                     checked={hours.isClosed}
                     onCheckedChange={(checked) =>
                       handleWorkingHoursChange(index, 'isClosed', checked as boolean)

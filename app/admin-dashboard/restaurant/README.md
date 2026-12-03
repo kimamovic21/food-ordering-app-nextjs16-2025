@@ -29,6 +29,25 @@ This folder owns admin-facing UI for `/admin-dashboard/restaurant`, including re
 - New image files are uploaded to `/api/upload/restaurants`, which stores them in Cloudinary and returns URLs; `/api/restaurant` stores those URLs with the restaurant document.
 - Restaurant statistics are fetched separately from `/api/restaurant/statistics` so operational data does not bloat the form save workflow.
 
+### Working Hours And Blocked Dates
+
+`RestaurantForm` shows `Europe/Sarajevo` as the operating timezone. On submit, shared Zod-backed
+helpers in `libs/restaurantSchedule.ts` validate the schedule before any network/media operation.
+An invalid range gives both an inline Working Hours error and a toast; editing a time clears the
+stale error. Each time input/closed checkbox has a weekday-specific accessible label.
+
+Open days require valid times with closing later than opening. Overnight/equal-time windows and
+duplicate weekdays are rejected. Closed days may retain empty times; a partial schedule is allowed,
+with omitted weekdays treated as closed. Blocked dates need a real calendar day and nonblank reason.
+The form sends them as UTC-midnight dates representing the selected day, not as local timestamps.
+The API repeats validation independently; valid legacy records need no migration.
+
+Public status uses `libs/restaurantAvailability.ts` for Sarajevo weekday, opening/closing instants
+and next-opening messages. The existing last-60-minutes ordering cutoff is unchanged. See
+`ARCHITECTURE.md` -> Restaurant Calendar Contract for DST policy and legacy-data handling.
+Image selection, uploads, replacement and deletion behavior is unchanged by this schedule guard.
+Focused verification: `npm run test:restaurant-hours`.
+
 ## Important Files
 
 - `app/admin-dashboard/restaurant/create/layout.tsx`: functions/components: `AdminCreateRestaurantLayout`

@@ -11,39 +11,12 @@ import { notifyWaitingUsersIfRestaurantAcceptingOrders } from '@/libs/restaurant
 import { normalizeItemsPerOrderLimit } from '@/libs/orderQuantityLimits';
 import { getRestaurantOrderingCapacityStatus } from '@/libs/restaurantOrderingStatus';
 import { normalizeFreeDeliveryMinimumAmount } from '@/libs/freeDelivery';
+import {
+  normalizeRestaurantBlockedDates,
+  normalizeRestaurantWorkingHours,
+  RestaurantScheduleError,
+} from '@/libs/restaurantSchedule';
 import cloudinary from '@/libs/cloudinary';
-
-type BlockedDateInput = {
-  date?: string | Date;
-  reason?: string;
-};
-
-const normalizeBlockedDates = (blockedDates: unknown) => {
-  if (!Array.isArray(blockedDates)) {
-    return [] as { date: Date; reason: string }[];
-  }
-
-  const normalized: { date: Date; reason: string }[] = [];
-
-  for (const entry of blockedDates as BlockedDateInput[]) {
-    const reason = typeof entry.reason === 'string' ? entry.reason.trim() : '';
-    const rawDate = entry.date instanceof Date ? entry.date : new Date(entry.date || '');
-
-    if (!reason || Number.isNaN(rawDate.getTime())) {
-      console.error(
-        'Invalid blocked date entry - reason:',
-        reason,
-        'date valid:',
-        !Number.isNaN(rawDate.getTime())
-      );
-      throw new Error('Invalid blocked date entry');
-    }
-
-    normalized.push({ date: rawDate, reason });
-  }
-
-  return normalized;
-};
 
 const sanitizeRestaurantPayload = (body: Record<string, unknown>, includeId: boolean = false) => {
   const tax = typeof body.tax === 'number' ? body.tax : Number(body.tax) || 17;
@@ -116,8 +89,8 @@ const sanitizeRestaurantPayload = (body: Record<string, unknown>, includeId: boo
     deliveryRadiusKm: Math.min(15, Math.max(1, deliveryRadiusKm)),
     isPaused: Boolean(body.isPaused),
     pauseReason: pauseReason.slice(0, 160),
-    workingHours: Array.isArray(body.workingHours) ? body.workingHours : [],
-    blockedDates: normalizeBlockedDates(body.blockedDates),
+    workingHours: normalizeRestaurantWorkingHours(body.workingHours),
+    blockedDates: normalizeRestaurantBlockedDates(body.blockedDates),
     totalEmployees: Math.max(1, totalEmployees),
     images,
   };
@@ -315,10 +288,10 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ restaurant }, { status: 201 });
   } catch (error) {
-    console.error('Error creating restaurant:', error);
-    if (error instanceof Error && error.message.includes('Invalid blocked date')) {
+    if (error instanceof RestaurantScheduleError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
+    console.error('Error creating restaurant:', error);
     return NextResponse.json({ error: 'Failed to create restaurant' }, { status: 500 });
   }
 }
@@ -420,10 +393,10 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json({ restaurant: updatedRestaurant }, { status: 200 });
   } catch (error) {
-    console.error('Error updating restaurant:', error);
-    if (error instanceof Error && error.message.includes('Invalid blocked date')) {
+    if (error instanceof RestaurantScheduleError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
+    console.error('Error updating restaurant:', error);
     return NextResponse.json({ error: 'Failed to update restaurant' }, { status: 500 });
   }
 }

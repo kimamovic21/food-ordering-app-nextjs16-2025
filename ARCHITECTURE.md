@@ -76,6 +76,33 @@ flowchart LR
 - `libs/money.ts` wraps `currency.js` for precise checkout, coupon, earnings, delivery fee, and report calculations.
 - `libs/phone.ts` wraps `libphonenumber-js` so profile and checkout phones are validated and stored in E.164 format.
 - `libs/dateFormat.ts` uses `date-fns` with `@date-fns/tz` so UI, email, and PDF dates render in the app timezone.
+- Restaurant schedules use that same `APP_TIME_ZONE` (`Europe/Sarajevo`) for weekday selection,
+  opening/closing instants, blocked-day comparisons and next-opening messages. See
+  `libs/restaurantAvailability.ts` and `libs/restaurantSchedule.ts`; never mix a zoned weekday
+  with host-local `Date.setHours()` or assume the deployment server uses Sarajevo time.
+
+### Restaurant Calendar Contract
+
+Working hours are recurring same-day local clock times. The owner form and `/api/restaurant`
+share Zod validation: at most one entry per valid weekday, valid times, and closing strictly
+after opening for open days. Empty schedules/missing weekdays remain closed; closed days may
+keep empty clocks. Overnight and 24-hour windows are not supported. Existing valid records
+need no migration; one-digit legacy hours are accepted and normalized on save.
+
+Blocked dates are calendar-day keys encoded as MongoDB UTC-midnight dates, not local appointment
+timestamps. The stored UTC date is compared with the current Sarajevo calendar date, including
+the hours before UTC midnight. Impossible dates and blank reasons are rejected on writes.
+Legacy malformed blocked-date entries are ignored on reads, as before; invalid or duplicate
+working-hour windows fail closed without crashing public status requests.
+
+`TZDate` handles summer/winter offsets and calendar-day stepping. A recurring clock time that
+does not exist on a spring-forward date makes that day's window unavailable rather than silently
+moving it forward; the next valid opening is offered. For repeated autumn clock times, the first
+opening occurrence and last closing occurrence define one continuous window. Offset candidates
+come from `tzOffset` and are round-trip checked, so host-local ambiguity cannot change the window.
+The cutoff uses 60 elapsed minutes, including on DST days. Checkout permits the exact cutoff instant and
+blocks later instants through closing. `isOpen` remains separate from accepting new orders.
+This is one application business timezone, not per-restaurant international timezone support.
 
 `nuqs` is currently used where refreshed or shared URLs should preserve UI state: public menu filters, restaurant menu filters, public restaurant discovery filters, customer orders, customer reports, admin orders, admin users, admin restaurants, admin menu items, support ticket filters, and restaurant report period/date filters.
 

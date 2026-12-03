@@ -109,6 +109,7 @@ Main source files:
 - `hooks/useRestaurantDetailQuery.ts`
 - `hooks/useRestaurantOrderingGate.ts`
 - `libs/restaurantAvailability.ts`
+- `libs/restaurantSchedule.ts`
 - `libs/restaurantCapacity.ts`
 - `libs/restaurantEta.ts`
 - `libs/restaurantOrderingStatus.ts`
@@ -123,8 +124,15 @@ Key rules:
 - Public add-to-cart should prefetch/check ordering status before changing cart, while checkout
   remains the final gate.
 - ETA copy should be based on saved restaurant estimates, kitchen load, and courier readiness.
+- Opening hours and blocked days use `Europe/Sarajevo`, independent of browser/server timezone.
+  The owner form and API share schedule validation; favorites reuse the same opening helper.
+  Keep the 60-minute checkout cutoff and UTC-midnight blocked-calendar-date storage contract.
 
 Focused tests:
+
+For schedule/timezone changes only, use `npm run test:restaurant-hours -- --reporter=dot`.
+See `TESTING.md` -> Restaurant Opening Hours for timezone-matrix and checkout-boundary checks.
+The broader list below is for changes affecting the other discovery/capacity contracts as well.
 
 ```bash
 npm run test:file -- __tests__/api/restaurants-public.route.test.ts __tests__/api/admin-restaurants-detail.route.test.ts __tests__/api/restaurant-ordering-status.route.test.ts __tests__/libs/restaurantAvailability.test.ts __tests__/libs/restaurantCapacity.test.ts __tests__/libs/restaurantEta.test.ts __tests__/libs/restaurantOrderingStatus.test.ts __tests__/libs/courierReadiness.test.ts __tests__/hooks/useRestaurantDiscoveryQuery.test.ts __tests__/hooks/useRestaurantDetailQuery.test.ts __tests__/hooks/useRestaurantOrderingGate.test.ts

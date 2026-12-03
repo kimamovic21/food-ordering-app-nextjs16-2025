@@ -14,6 +14,17 @@
 
 Returns the current restaurant accepting-order status used before add-to-cart and checkout, including open/paused/busy state, capacity, ETA, quantity limits, and courier readiness.
 
+### Schedule Consistency
+
+Through `restaurantOrderingStatus`, the shared `restaurantAvailability` helper interprets all
+weekday/time/blocked-day decisions in `Europe/Sarajevo`. It does not depend on the host timezone.
+The existing 60-minute closing cutoff is inclusive at the exact cutoff instant; later requests
+are blocked even while `isOpen` is true. Blocked UTC-midnight date values represent whole Sarajevo
+calendar days. Malformed, duplicate or overnight legacy hour windows fail closed; next-opening
+messages skip blocked/invalid days. See `ARCHITECTURE.md` -> Restaurant Calendar Contract for DST.
+The response shape and capacity/radius/courier guards are unchanged.
+Run `npm run test:restaurant-hours` for focused regression coverage.
+
 ## What Happens In This File
 
 - The route receives GET requests and converts request/session data into server-side business checks.

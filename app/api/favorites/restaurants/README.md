@@ -19,7 +19,12 @@ Handles get/post work for the favorites area. The route keeps the local workflow
 - The route receives GET/POST requests and converts request/session data into server-side business checks.
 - It uses `restaurant`, `user` for persistence.
 - It delegates shared logic to `authOptions`, `reviewSummary` so behavior stays consistent across the app.
-- Detected local functions/handlers: `getAuthorizedUser`, `isRestaurantOpen`.
+- Local authorization helper: `getAuthorizedUser`.
+- `isOpen` comes from `libs/restaurantAvailability.ts`, shared with public restaurant status.
+  Weekdays, clock times and blocked days use `Europe/Sarajevo`, not the deployment server timezone.
+  Favorites show operating-hours openness, not the full checkout accepting-orders decision.
+  The last-hour cutoff, pause, capacity and delivery checks still run at the ordering gate.
+  Run `npm run test:restaurant-hours` for mocked favorites/calendar regression checks.
 
 ## Request Inputs
 
@@ -39,10 +44,8 @@ Handles get/post work for the favorites area. The route keeps the local workflow
 ## Edge Cases Covered
 
 - Line 12: `if (!email) {`
-- Line 33: `if (Number.isNaN(blockedDate.getTime())) {`
-- Line 44: `if (isBlocked) {`
-- Line 52: `if (!todayHours || todayHours.isClosed) {`
-- Line 59: `if (`
+- Opening and blocked-date edge cases are delegated to the shared availability helper; see
+  `ARCHITECTURE.md` -> Restaurant Calendar Contract.
 - Line 80: `if (!user) {`
 - Line 121: `if (!user) {`
 - Line 128: `if (!restaurantId || !mongoose.Types.ObjectId.isValid(restaurantId)) {`

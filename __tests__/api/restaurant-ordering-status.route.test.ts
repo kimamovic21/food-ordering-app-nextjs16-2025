@@ -1,3 +1,5 @@
+// TZDate builds its accessors from native Date before a test replaces the clock.
+import '@date-fns/tz';
 import { Order } from '@/models/order';
 import { Restaurant } from '@/models/restaurant';
 import { notifyWaitingUsersIfRestaurantAcceptingOrders } from '@/libs/restaurantAvailabilityRequests';
@@ -67,8 +69,33 @@ const mockRestaurant = (restaurant: Record<string, unknown> | null) => {
 describe('/api/restaurants/[id]/ordering-status route', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));
     vi.mocked(Order.countDocuments).mockResolvedValue(0 as never);
   });
+
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['2026-12-01T08:30:00Z', true, true],
+    ['2026-12-01T15:30:00Z', true, false],
+    ['2026-12-01T16:30:00Z', false, false],
+  ])(
+    'returns Sarajevo opening and cutoff status at %s',
+    async (instant, isOpen, isAcceptingOrders) => {
+      vi.setSystemTime(new Date(instant));
+      mockRestaurant({
+        _id: 'restaurant-1',
+        name: 'Pizza Hub',
+        blockedDates: [],
+        workingHours: [{ day: 'tuesday', openTime: '09:00', closeTime: '17:00' }],
+      });
+      const { GET } = await loadRoute();
+      const response = await GET({} as never, { params: Promise.resolve({ id: 'restaurant-1' }) });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ isOpen, isAcceptingOrders });
+    }
+  );
 
   it('returns a compact accepting status for a restaurant', async () => {
     mockRestaurant({

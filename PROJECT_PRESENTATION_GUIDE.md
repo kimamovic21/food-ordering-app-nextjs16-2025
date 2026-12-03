@@ -336,6 +336,14 @@ Restaurant data:
 Restaurant availability:
 
 - The app checks if the restaurant is open based on working hours and blocked dates.
+- Those checks use the business timezone `Europe/Sarajevo`, not the timezone of the computer
+  running the app. A restaurant open from 09:00 to 17:00 is therefore evaluated the same way
+  locally and on a UTC production server. Summer/winter offsets are handled automatically.
+- A blocked date closes the whole selected Sarajevo calendar day. After midnight, the next-opening
+  message changes from "tomorrow" to "today" at Sarajevo midnight, not UTC midnight.
+- The owner form displays the timezone and rejects invalid or overnight ranges; the API repeats
+  validation so bypassing the UI cannot save an invalid schedule. Existing valid restaurants
+  require no database migration. International per-restaurant timezones remain future work.
 - `libs/restaurantOrderingStatus.ts` combines restaurant availability, delivery radius, pause state, closing-soon cutoff, active kitchen capacity, max items per order, and minimum order amount into one capacity-aware ordering status.
 - `libs/restaurantCapacity.ts` keeps the reusable capacity math separate from database access, so operations summaries can reuse the same near-capacity and at-capacity thresholds without pulling in server-only order queries.
 - `libs/restaurantEta.ts` keeps dynamic timing rules separate from availability rules, increasing prep estimates as active kitchen load rises and exposing clear customer-facing busy messages.

@@ -78,6 +78,25 @@ describe('restaurant ordering capacity status', () => {
     );
   });
 
+  it.each([
+    ['2026-12-01T08:30:00Z', 'valid'],
+    ['2026-12-01T15:30:00Z', 'closing_soon'],
+    ['2026-12-01T16:30:00Z', 'closed'],
+  ])('uses the same Sarajevo time for cart validation at %s', async (instant, expected) => {
+    const orderingStatus = await getRestaurantOrderingCapacityStatus({
+      restaurant: createRestaurant({
+        workingHours: [{ day: 'tuesday', openTime: '09:00', closeTime: '17:00' }],
+      }),
+      activeKitchenOrders: 0,
+      deliveryLatitude: 43,
+      deliveryLongitude: 18,
+      now: new Date(instant),
+    });
+    expect(
+      getRestaurantCartValidationStatus({ orderingStatus, subtotal: 30, totalCartQuantity: 1 })
+    ).toBe(expected);
+  });
+
   it('builds cart validation status and messages from the centralized status', async () => {
     const orderingStatus = await getRestaurantOrderingCapacityStatus({
       restaurant: createRestaurant({ maxItemsPerOrder: 2, minimumOrderAmount: 20 }),

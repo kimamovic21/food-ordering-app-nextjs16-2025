@@ -1,3 +1,5 @@
+// TZDate builds its accessors from native Date before a test replaces the clock.
+import '@date-fns/tz';
 import { getServerSession } from 'next-auth/next';
 
 vi.mock('mongoose', () => ({
@@ -52,6 +54,49 @@ describe('/api/favorites routes', () => {
     vi.clearAllMocks();
     process.env.MONGODB_URL = process.env.MONGODB_URL || 'mongodb://localhost:27017/test';
   });
+
+  it.each([
+    ['2026-12-01T08:30:00Z', '09:00', [], true],
+    ['2026-12-01T16:30:00Z', '09:00', [], false],
+    ['2026-11-30T23:30:00Z', '00:00', [{ date: '2026-12-01T00:00:00Z' }], false],
+  ])(
+    'uses Sarajevo working hours and blocked dates for favorites at %s',
+    async (instant, openTime, blockedDates, expected) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(instant));
+      try {
+        const { User } = await import('@/models/user');
+        const { Restaurant } = await import('@/models/restaurant');
+        vi.mocked(getServerSession).mockResolvedValueOnce({
+          user: { email: 'user@example.com' },
+        } as never);
+        vi.mocked(User.findOne).mockResolvedValueOnce({
+          _id: 'user-1',
+          favoriteRestaurants: ['restaurant-1'],
+        } as never);
+        vi.mocked(Restaurant.find).mockReturnValueOnce({
+          select: vi.fn().mockReturnValue({
+            sort: vi.fn().mockReturnValue({
+              lean: vi.fn().mockResolvedValue([
+                {
+                  _id: 'restaurant-1',
+                  name: 'Test restaurant',
+                  blockedDates,
+                  workingHours: [{ day: 'tuesday', openTime, closeTime: '17:00' }],
+                },
+              ]),
+            }),
+          }),
+        } as never);
+        const { GET } = await loadFavoriteRestaurants();
+        const response = await GET();
+        expect(response.status).toBe(200);
+        expect((await response.json()).restaurants[0].isOpen).toBe(expected);
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  );
 
   it('returns 401 when favorites index is accessed without session', async () => {
     vi.mocked(getServerSession).mockResolvedValueOnce(null as never);
