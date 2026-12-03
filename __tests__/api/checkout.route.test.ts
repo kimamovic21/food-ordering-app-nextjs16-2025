@@ -1,3 +1,5 @@
+// TZDate builds its accessors from native Date before a test replaces the clock.
+import '@date-fns/tz';
 import { getServerSession } from 'next-auth/next';
 import mongoose from 'mongoose';
 import { User } from '@/models/user';
@@ -350,7 +352,7 @@ describe('POST /api/checkout', () => {
 
   it('rejects checkout during the last hour before restaurant closing', async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-06-24T21:15:00'));
+    vi.setSystemTime(new Date('2026-06-24T21:15:00+02:00'));
     vi.mocked(Restaurant.findById).mockResolvedValueOnce({
       ...openRestaurant,
       workingHours: [{ day: 'wednesday', openTime: '09:00', closeTime: '22:00', isClosed: false }],

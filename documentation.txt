@@ -1243,3 +1243,5 @@ Polish notification inbox reliability and filters
 Protect private data when switching accounts
 
 Improve review pagination and rating accuracy
+
+Fix restaurant opening hours and timezone consistency

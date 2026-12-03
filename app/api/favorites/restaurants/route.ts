@@ -3,6 +3,7 @@ import { authOptions } from '@/libs/authOptions';
 import { User } from '@/models/user';
 import { Restaurant } from '@/models/restaurant';
 import { getRestaurantRatingSummaries } from '@/libs/reviewSummary';
+import { isRestaurantOpen } from '@/libs/restaurantAvailability';
 import mongoose from 'mongoose';
 
 const getAuthorizedUser = async () => {
@@ -15,61 +16,6 @@ const getAuthorizedUser = async () => {
 
   const user = await User.findOne({ email });
   return user;
-};
-
-const isRestaurantOpen = (
-  workingHours: Array<{
-    day: string;
-    openTime: string;
-    closeTime: string;
-    isClosed?: boolean;
-  }> = [],
-  blockedDates: Array<{ date: string | Date }> = [],
-  targetDate: Date = new Date()
-) => {
-  const isBlocked = blockedDates.some((blocked) => {
-    const blockedDate = new Date(blocked.date);
-
-    if (Number.isNaN(blockedDate.getTime())) {
-      return false;
-    }
-
-    return (
-      blockedDate.getFullYear() === targetDate.getFullYear() &&
-      blockedDate.getMonth() === targetDate.getMonth() &&
-      blockedDate.getDate() === targetDate.getDate()
-    );
-  });
-
-  if (isBlocked) {
-    return false;
-  }
-
-  const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-  const dayName = dayNames[targetDate.getDay()];
-  const todayHours = workingHours.find((hours) => hours.day === dayName);
-
-  if (!todayHours || todayHours.isClosed) {
-    return false;
-  }
-
-  const [openHour, openMinute] = todayHours.openTime.split(':').map(Number);
-  const [closeHour, closeMinute] = todayHours.closeTime.split(':').map(Number);
-
-  if (
-    Number.isNaN(openHour) ||
-    Number.isNaN(openMinute) ||
-    Number.isNaN(closeHour) ||
-    Number.isNaN(closeMinute)
-  ) {
-    return false;
-  }
-
-  const currentTime = targetDate.getHours() * 60 + targetDate.getMinutes();
-  const openTime = openHour * 60 + openMinute;
-  const closeTime = closeHour * 60 + closeMinute;
-
-  return currentTime >= openTime && currentTime <= closeTime;
 };
 
 export async function GET() {

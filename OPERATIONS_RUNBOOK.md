@@ -58,6 +58,21 @@ Use this after dependency, Next.js, env, or root-config changes:
 6. Verify the Vercel deployment uses the expected branch and commit.
 7. After deployment, open `/admin-dashboard/system-health` and refresh it.
 
+## Restaurant Opening Status Differs Between Environments
+
+1. Inspect the stored weekday hours, blocked dates and pause state. Hours are interpreted in
+   `Europe/Sarajevo` via `APP_TIME_ZONE`, regardless of the server's operating-system timezone.
+2. Compare the same explicit ISO instant in both environments. A Tuesday 09:00-17:00 restaurant
+   is open at `2026-12-01T08:30:00Z` and stops accepting new orders after `15:00:00Z` that day.
+   This is the existing 60-minute closing cutoff, not a payment failure.
+3. Blocked dates represent whole calendar days encoded at UTC midnight. Do not reinterpret them
+   as local instants or offset stored records to match the server. No data backfill is required.
+4. Invalid/duplicate hour rows fail closed. Correct them through the owner form; a spring DST
+   gap can also make a recurring clock time nonexistent for that date. Overnight windows are
+   deliberately rejected. Do not change `process.env.TZ` as an application workaround.
+5. Run `npm run test:restaurant-hours`. See `TESTING.md` for the UTC/negative-offset regression
+   checks. Capacity, courier readiness, pause and delivery-radius logic remain separate guards.
+
 ## Checkout And Stripe Incidents
 
 Checkout is server-authoritative. The browser can warn early, but `/api/checkout` and the Stripe

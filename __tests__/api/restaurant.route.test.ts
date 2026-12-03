@@ -208,6 +208,67 @@ describe('/api/restaurant route', () => {
     expect(Restaurant.create).not.toHaveBeenCalled();
   });
 
+  it.each(['POST', 'PUT'] as const)(
+    'rejects overnight working hours on %s without saving',
+    async (method) => {
+      if (method === 'POST') vi.mocked(Restaurant.findOne).mockResolvedValueOnce(null as never);
+      const route = await loadRestaurantRoute();
+      const response = await route[method](
+        jsonRequest(method, {
+          ...validRestaurantBody,
+          _id: 'restaurant-1',
+          workingHours: [{ day: 'monday', openTime: '23:00', closeTime: '08:00' }],
+        }) as never
+      );
+
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toContain('Overnight hours are not supported');
+      expect(Restaurant.create).not.toHaveBeenCalled();
+      expect(Restaurant.findByIdAndUpdate).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(['POST', 'PUT'] as const)(
+    'rejects impossible calendar dates on %s without saving',
+    async (method) => {
+      if (method === 'POST') vi.mocked(Restaurant.findOne).mockResolvedValueOnce(null as never);
+      const route = await loadRestaurantRoute();
+      const response = await route[method](
+        jsonRequest(method, {
+          ...validRestaurantBody,
+          _id: 'restaurant-1',
+          blockedDates: [{ date: '2026-02-30', reason: 'Holiday' }],
+        }) as never
+      );
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: 'Invalid blocked date entry' });
+      expect(Restaurant.create).not.toHaveBeenCalled();
+      expect(Restaurant.findByIdAndUpdate).not.toHaveBeenCalled();
+    }
+  );
+
+  it('persists normalized working hours and calendar dates on creation', async () => {
+    vi.mocked(Restaurant.findOne).mockResolvedValueOnce(null as never);
+    vi.mocked(Restaurant.create).mockResolvedValueOnce({ _id: 'restaurant-1' } as never);
+    const { POST } = await loadRestaurantRoute();
+    const response = await POST(
+      jsonRequest('POST', {
+        ...validRestaurantBody,
+        workingHours: [{ day: 'monday', openTime: '9:00', closeTime: '17:00' }],
+        blockedDates: [{ date: '2026-12-25', reason: ' Holiday ' }],
+      }) as never
+    );
+
+    expect(response.status).toBe(201);
+    expect(Restaurant.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workingHours: [{ day: 'monday', openTime: '09:00', closeTime: '17:00', isClosed: false }],
+        blockedDates: [{ date: new Date('2026-12-25T00:00:00Z'), reason: 'Holiday' }],
+      })
+    );
+  });
+
   it('deletes only an owned restaurant and cascades menu item/image cleanup', async () => {
     const restaurant = {
       _id: 'restaurant-1',

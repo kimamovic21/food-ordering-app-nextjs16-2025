@@ -61,6 +61,9 @@ Use this section when someone asks what the project is built with and which exte
 
 ## Testing
 
+- `npm run test:restaurant-hours` selects seven mocked schedule/availability/form/API files.
+  It uses existing `@date-fns/tz` and Zod packages; no dependency, env or build configuration change
+  is required. See `TESTING.md` for host-timezone and single checkout-boundary checks.
 - `npm run test:reviews` selects four review pagination/rating/UI/account-cache files. MongoDB
   persistence checks use an isolated memory server; no real image or payment service is called.
 - `npm run test:account-privacy` selects the seven account-switch cache/form tests. Use it when changing

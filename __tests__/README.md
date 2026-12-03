@@ -81,6 +81,9 @@ This folder contains unit tests grouped by feature area.
 
 ## Running Tests
 
+- `npm run test:restaurant-hours`: seven focused files for Sarajevo schedule calculations,
+  DST/midnight/blocked-day boundaries, owner form/API validation, public/favorite status, and
+  cart-status integration. External services are mocked. See `TESTING.md` for host-timezone checks.
 - `npm run test:reviews`: four focused files for review cursor/summary helpers, isolated MongoDB
   public/private pagination and submission guards, review UI/retries/decimal scores, and affected
   account-cache cleanup. See `TESTING.md` -> Restaurant Reviews for manual checks.

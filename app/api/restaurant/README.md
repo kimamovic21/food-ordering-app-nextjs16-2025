@@ -18,8 +18,9 @@ Handles get/post/put/delete work for the restaurant-owner operations area. The r
 
 - The route receives GET/POST/PUT/DELETE requests and converts request/session data into server-side business checks.
 - It uses `menuItem`, `restaurant`, `user` for persistence.
-- It delegates shared logic to `auditLog`, `authOptions`, `cloudinary`, `freeDelivery`, `mongoConnect`, `orderDeletionGuards`, `orderQuantityLimits`, `restaurantAvailabilityRequests`, `restaurantOrderingStatus` so behavior stays consistent across the app.
-- Detected local functions/handlers: `normalizeBlockedDates`, `sanitizeRestaurantPayload`, `legacyTaxRules`, `legacyImage`.
+- It delegates shared logic to `auditLog`, `authOptions`, `cloudinary`, `freeDelivery`, `mongoConnect`, `orderDeletionGuards`, `orderQuantityLimits`, `restaurantAvailabilityRequests`, `restaurantOrderingStatus`, and `restaurantSchedule`.
+- `sanitizeRestaurantPayload` delegates schedule parsing to the shared normalizers in
+  `libs/restaurantSchedule.ts`. The GET path still handles legacy tax/image fields.
 
 ## Request Inputs
 
@@ -44,42 +45,26 @@ Handles get/post/put/delete work for the restaurant-owner operations area. The r
 
 ## Edge Cases Covered
 
-- Line 21: `if (!Array.isArray(blockedDates)) {`
-- Line 31: `if (!reason || Number.isNaN(rawDate.getTime())) {`
-- Line 83: `if (Array.isArray(body.images)) {`
-- Line 87: `} else if (typeof body.image === 'string' && body.image.trim() !== '') {`
-- Line 120: `if (includeId && body._id) {`
-- Line 132: `if (!session?.user?.email) {`
-- Line 138: `if (!user || user.role !== 'admin') {`
-- Line 148: `if (!restaurant) {`
-- Line 154: `if (legacyTaxRules && legacyTaxRules.length > 0) {`
-- Line 169: `if (legacyImage && (!restaurant.images || restaurant.images.length === 0)) {`
-- Line 218: `if (!session?.user?.email) {`
-- Line 224: `if (!user || user.role !== 'admin') {`
-- Line 230: `if (existingRestaurant) {`
-- Line 238: `if (`
-- Line 248: `if (payload.minimumOrderAmount < 1 || payload.minimumOrderAmount > 100) {`
-- Line 255: `if (!payload.images || !Array.isArray(payload.images) || payload.images.length === 0) {`
-- Line 262: `if (payload.images.length > 5) {`
-- Line 313: `if (error instanceof Error && error.message.includes('Invalid blocked date')) {`
-- Line 325: `if (!session?.user?.email) {`
-- Line 331: `if (!user || user.role !== 'admin') {`
-- Line 340: `if (`
-- Line 350: `if (updateData.minimumOrderAmount < 1 || updateData.minimumOrderAmount > 100) {`
-- Line 357: `if (!updateData.images || !Array.isArray(updateData.images) || updateData.images.length === 0) {`
-- Line 364: `if (updateData.images.length > 5) {`
-- Line 371: `if (!restaurant) {`
-- Line 403: `if (updatedRestaurant) {`
-- Line 417: `if (error instanceof Error && error.message.includes('Invalid blocked date')) {`
-- Line 429: `if (!session?.user?.email) {`
-- Line 435: `if (!user || user.role !== 'admin') {`
-- Line 442: `if (!restaurantId) {`
-- Line 449: `if (!restaurant) {`
-- Line 457: `if (activeOrder) {`
-- Line 470: `if (restaurant.images && Array.isArray(restaurant.images) && restaurant.images.length > 0) {`
-- Line 475: `if (imageUrl && imageUrl.trim() !== '') {`
-- Line 479: `if (publicId) {`
-- Line 499: `if (menuItem.image) {`
+- Missing session or a non-admin role cannot read/write owner restaurant data. Updates/deletes
+  must match the owner; creation rejects a second restaurant for the same owner.
+- Create/update validate description length, minimum order bounds and the image count.
+  Existing image persistence and delete cleanup behavior is unchanged.
+- `normalizeRestaurantWorkingHours` uses Zod to reject non-arrays, invalid/duplicate weekdays,
+  invalid clocks, and open-day ranges where closing is not later than opening. Overnight and
+  24-hour ranges are unsupported. Closed days may have empty clocks; absent/empty schedules
+  preserve the existing closed behavior. Legacy `9:00` normalizes to `09:00` on save.
+- `normalizeRestaurantBlockedDates` accepts valid date-only strings, explicit-offset ISO
+  timestamps or Date values, and requires a nonblank reason. It stores the UTC calendar day at
+  UTC midnight. Impossible dates such as February 30 do not silently roll into March.
+- Invalid schedules return HTTP 400 through `RestaurantScheduleError` before create/update;
+  unexpected failures still return 500. The owner form uses the same validation before requests.
+- Runtime checks interpret working hours in `Europe/Sarajevo` and compare blocked-day keys with
+  the Sarajevo calendar. No migration or new timezone env variable is needed. See
+  `ARCHITECTURE.md` -> Restaurant Calendar Contract for DST and read-side legacy handling.
+- Active orders still block restaurant deletion with 409; successful deletion retains the
+  existing guarded menu-item/media cleanup. No deletion policy changed in the schedule work.
+
+Focused verification: `npm run test:restaurant-hours`.
 
 ## Data Dependencies
 

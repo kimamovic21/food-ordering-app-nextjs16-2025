@@ -74,6 +74,35 @@ Recent high-priority coverage also checks best coupon suggestion rules, restaura
 
 ## Commands
 
+### Restaurant Opening Hours
+
+`npm run test:restaurant-hours -- --reporter=dot` runs seven focused files: schedule validation,
+opening/cutoff calculations, capacity/cart-status integration, owner API writes, public ordering
+status, favorite restaurant status, and the real owner form with mocked network/media components.
+No database, Stripe, or Cloudinary service is contacted.
+
+Coverage includes winter/summer UTC offsets, first-opening/last-closing autumn disambiguation, nonexistent
+spring clock times, Sarajevo midnight before UTC midnight, whole blocked days, next-week openings,
+malformed legacy schedules, duplicate weekdays, unsupported overnight windows, exact cutoff and
+closing boundaries, API 400 responses, and correcting invalid form input before saving.
+
+Run the same focused command with `TZ=UTC` when checking host independence. For a second zone,
+run just `__tests__/libs/restaurantAvailability.test.ts` with `TZ=America/Los_Angeles`. In PowerShell,
+set `$env:TZ` before starting npm and restore its previous value afterward. Use explicit ISO offsets
+in fixtures instead of timezone-less strings. Production does not need a new `TZ` variable.
+When dynamically importing a route after enabling fake timers, import `@date-fns/tz` at the top
+of the test file first. It creates zoned accessors from native `Date.prototype`; initializing it
+against a fake Date prototype can produce misleading host-local results in tests.
+
+For the final checkout boundary only:
+`npm run test:file -- __tests__/api/checkout.route.test.ts -t "last hour before restaurant closing"`.
+This selects one mocked checkout test rather than the whole payment suite.
+
+Manual check: on `/admin-dashboard/restaurant/create` or its edit route, enter closing earlier
+than opening and submit. The inline error/toast must appear without a save request. Correct the
+time and submit normally. Check `/restaurants` and `/favorite-restaurants` for consistent open
+badges, remembering that an open restaurant may already be past the new-order cutoff.
+
 ### Restaurant Reviews
 
 Run `npm run test:reviews -- --reporter=dot` for four focused files. It covers cursor validation,
